@@ -17,10 +17,50 @@ Orbisporte-ui is a modern, high-performance web interface built with **React** a
 
 ---
 
-## 🚀 Getting Started
+## 🔗 Backend Connectivity Guide
+
+This section outlines **everything** you need to know to successfully connect the Orbisporte React frontend to the backend API. The API logic is centralized in `src/services/api.js`.
+
+### 1. Environment Configuration
+The frontend determines the backend URL based on environment variables. 
+1. Create a `.env` file at the root of the project.
+2. Define the exact API URL:
+   ```env
+   REACT_APP_API_URL=http://localhost:8000
+   ```
+   *(Note: If left undefined, the fallback is set to `https://orbisporte-backend.spectrai.sg` in `api.js`)*
+
+### 2. Networking & Fallback Hosts
+The `api.js` service is built with high availability in mind. It includes a custom **fallback host handler** (`postWithFallback()`). If a request fails due to `ERR_NETWORK`, the application will automatically retry the request against:
+- The configured `REACT_APP_API_URL`
+- `http://127.0.0.1:8000` (if running locally)
+- The current window origin (useful for reverse proxies)
+
+### 3. Authentication & Token Management
+The frontend uses a secure **Access Token (JWT)** and **Refresh Token** mechanism.
+
+- **Storage**: Tokens are stored explicitly in `localStorage` (`authToken` and `refreshToken`).
+- **Axios Interceptors**: 
+  - Every outbound request automatically injects the `Authorization: Bearer <token>` header based on the stored `authToken`.
+  - If the backend returns a `401 Unauthorized` status, the Axios response interceptor intercepts it, halts the queue, calls `/react/refresh-token` with the `refreshToken`, and re-attempts the original request with the new access token smoothly.
+  - If the refresh token is also expired or invalid, it dispatches a window event `tokenExpired`, which logs the user out.
+
+### 4. Core Backend Services Available
+All backend services are modularized in `src/services/api.js`. When wiring up UI components, import the specific service module needed:
+
+*   `authService`: Handles `/react/login`, `/react/signup`, `/react/logout`, and `/react/validate-token`.
+*   `documentService`: Handles AI document uploads, duplications, standard vs "ULTRA-FAST" data extractions (`/react/extract`, `/react/extract-fast`).
+*   `m02Service`: Interacts with the M02 document processing pipeline (`/m02/process`, `/m02/result`).
+*   `hsCodeService`: Validates and enhances HS codes based on product descriptions (`/react/hscode`).
+*   `customsService`: Generates and exports the final customs declarations (`/customs/generate-declaration`).
+*   `chatService` / `qaService`: Manages RAG (Retrieval-Augmented Generation) document chatting and general QA.
+*   `dutyService`: Calculates complex customs duties (`/react/duty/calculate`).
+
+---
+
+## 🚀 Getting Started Locally
 
 ### 1. Clone the Repository
-Clone the repository using the following command:
 ```bash
 git clone https://github.com/akaash198/orbisporte-ui.git
 cd orbisporte-ui
@@ -32,41 +72,24 @@ Ensure you have [Node.js](https://nodejs.org/) installed, then run:
 npm install
 ```
 
-### 3. Connect with Backend 🔗
-The frontend communicates with the Orbisporte backend API. You need to configure the API URL in your environment settings.
-
-1.  Create a `.env` file in the root directory (or copy from `.env.example`):
-    ```bash
-    cp .env.example .env
-    ```
-2.  Edit `.env` and set the `REACT_APP_API_URL` to your running backend server:
-    ```env
-    REACT_APP_API_URL=http://localhost:8000
-    ```
-
-### 4. Run the Application
-Start the development server:
+### 3. Start the Development Server
 ```bash
+# Ensure your .env has REACT_APP_API_URL setup
 npm start
 ```
 The application will be available at `http://localhost:3000`.
 
 ---
 
-## 📂 Codebase Analysis
+## 📂 Codebase Architecture
 
-### Directory Structure
 - `src/components/`: Reusable UI components (Buttons, Badges, Modals, etc.).
+- `src/services/api.js`: The central powerhouse for Axio configuration and backend communication logic.
 - `src/styles/`: Theme definitions and global CSS configurations.
 - `src/hooks/`: Custom React hooks for API calls and state logic.
 - `src/store/`: Redux and Zustand store definitions.
 - `src/auth/`: Authentication flow and secure routing.
 - `public/`: Static assets and standard HTML entry point.
-
-### Key Logic
-- **API Integration**: Centralized Axios instances in `src/api/` (look for interceptors if authentication is required).
-- **Responsive Design**: Utility-first styling ensures compatibility across desktops and tablets.
-- **Mock Mode**: Includes a mock authentication bypass for UI-only exploration (useful for frontend designers).
 
 ---
 
